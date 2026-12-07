@@ -1,0 +1,37 @@
+{
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$DOMAIN} {
+	request_body {
+		max_size 1MB
+	}
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+
+	# Only requests carrying the bridge API key are forwarded.
+	@authorized header Authorization "Bearer {$BRIDGE_API_KEY}"
+
+	handle @authorized {
+		reverse_proxy bridge:3000
+	}
+
+	handle {
+		header Content-Type "application/json"
+		respond `{"error":"unauthorized"}` 401
+	}
+
+	# Caddy redacts the Authorization header in logs by default.
+	log {
+		output stdout
+		format json
+	}
+}
